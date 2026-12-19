@@ -760,7 +760,7 @@ function rawDefs(t) {
     let lab = h; if (h === 'KẾT QUẢ' && t.header.filter(x => x === 'KẾT QUẢ').length > 1) lab = t.header.slice(0, i).includes('KẾT QUẢ') ? 'KẾT QUẢ TIẾNG NHẬT' : 'KẾT QUẢ TIẾN ĐỘ';
     if (d.size >= 2 && d.size <= 30 && avg < 28 && !vals.some(v => /^https?:/.test(v))) out.push(['c' + i, lab, d.size]);
   });
-  const pri = h => /KHÓA|CHUYÊN|MS|KẾT QUẢ|CHƯƠNG TRÌNH|TIẾN ĐỘ|ỨNG TUYỂN|HỆ/.test(h) ? 0 : 1;
+  const pri = h => /TRẠNG THÁI|KHÓA|CHUYÊN|MS|KẾT QUẢ|CHƯƠNG TRÌNH|TIẾN ĐỘ|ỨNG TUYỂN|HỆ/.test(h) ? 0 : 1;
   return out.sort((a, b) => pri(a[1]) - pri(b[1])).slice(0, 6).map(([k, l]) => [k, l]);
 }
 
@@ -818,10 +818,16 @@ function viewLists() {
   const st = fst('ds:' + cur); let bar = '';
   if (cur === 'nisso') {
     const pv = (S.pii.nisso && S.pii.nisso.s) || {};
-    const rows = N.map(([id, s]) => [{ ...s, id }, tcRow(s)]); const Rr = applyStd(rows, st, TCF);
-    bar = filterBar('ds:' + cur, TCF, stdOpts(rows), Rr.length, rows.length, 'học viên Nisso');
+    const LO = { 'NISSO 1': 1, 'NISSO 2': 2, 'Chưa xếp lớp': 3, 'Không đạt ĐK': 4, 'Nghỉ học': 5 }; const lo = v => LO[v] || 3.5;
+    const NF = [['lop', '⓪ LỚP NISSO'], ...TCF];
+    const rows = N.map(([id, s]) => [{ ...s, id }, { ...tcRow(s), lop: s.lop || 'Chưa xếp lớp' }]).sort((a, b) => lo(a[1].lop) - lo(b[1].lop) || String(a[0].k).localeCompare(String(b[0].k)) || a[0].name.localeCompare(b[0].name, 'vi'));
+    const Rr = applyStd(rows, st, NF);
+    bar = filterBar('ds:' + cur, NF, stdOpts(rows), Rr.length, rows.length, 'học viên Nisso');
+    const cnt = {}; rows.forEach(([, r]) => { cnt[r.lop] = (cnt[r.lop] || 0) + 1; });
+    const lopChip = v => `<span class="chip ${v === 'Nghỉ học' ? 'c-bad' : v === 'Không đạt ĐK' ? 'c-warn' : /^NISSO/.test(v) ? 'c-ok' : ''}">${esc(v)}</span>`;
     const R = Rr.map(([s]) => [s.id, s]);
-    body = `<div class="card scroll" style="padding:4px 6px"><table class="stack-t"><thead><tr><th class="n">#</th><th>Khóa</th><th>Họ và tên</th><th>MSSV</th><th>Chuyên ngành</th><th>TN1–8</th><th>Tiến độ</th><th>Nhận xét GV</th><th>Dự kiến TN</th><th>Công ty ĐK PV</th><th>Công ty đậu PV</th><th>Nhận xét MS</th></tr></thead><tbody>${R.map(([id, s], i) => `<tr><td class="n">${i + 1}</td><td>${esc(s.k)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.mssv)}</td><td>${esc(P2.majorGroup(s.major))}</td><td>${dots(s)}</td><td>${progChip(s.prog)}</td><td class="txt">${esc(s.gv || '')}</td><td>${esc(s.dktn || '')}</td><td class="txt">${esc(s.ctydk || '')}</td><td>${esc(s.ctypv || '')}</td><td class="txt">${esc((pv[id] || {}).msnote || '')}</td></tr>`).join('')}</tbody></table></div>`;
+    body = `<div class="grid kpis" style="margin-bottom:14px">${Object.entries(cnt).sort((a, b) => lo(a[0]) - lo(b[0])).map(([k, n]) => `<div class="kpi"><div class="v">${n}</div><div class="l">${esc(k === 'Nghỉ học' ? 'Nghỉ học (gộp DS nghỉ học)' : 'Lớp ' + k.replace(/^NISSO/, 'Nisso'))}</div></div>`).join('')}</div>
+    <div class="card scroll" style="padding:4px 6px"><table class="stack-t"><thead><tr><th class="n">#</th><th>Lớp Nisso</th><th>Khóa</th><th>Họ và tên</th><th>MSSV</th><th>Chuyên ngành</th><th>TN1–8</th><th>Tiến độ</th><th>Nhận xét GV</th><th>Dự kiến TN</th><th>Công ty ĐK PV</th><th>Công ty đậu PV</th><th>Nhận xét MS</th></tr></thead><tbody>${R.map(([id, s], i) => `<tr><td class="n">${i + 1}</td><td>${lopChip(s.lop || 'Chưa xếp lớp')}${s.lydo ? `<div class="note">${esc(s.lydo)}</div>` : ''}</td><td>${esc(s.k)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.mssv)}</td><td>${esc(P2.majorGroup(s.major))}</td><td>${dots(s)}</td><td>${progChip(s.prog)}</td><td class="txt">${esc(s.gv || '')}</td><td>${esc(s.dktn || '')}</td><td class="txt">${esc(s.ctydk || '')}</td><td>${esc(s.ctypv || '')}</td><td class="txt">${esc((pv[id] || {}).msnote || '')}</td></tr>`).join('')}</tbody></table></div>`;
   } else if (cur.startsWith('ref_')) {
     const g = ex[cur].grid || [];
     body = `<div class="card scroll" style="padding:4px 6px"><table class="sheet grid-raw"><tbody>${g.map((r, i) => `<tr>${r.map(c => `<td class="${i < 3 ? 'h' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
